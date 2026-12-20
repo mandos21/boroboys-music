@@ -29,8 +29,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.14" }
-      - uses: abatilo/actions-poetry@v3
-        with: { poetry-version: "2.1.1" }
+      - name: Install Poetry in a private runner environment
+        run: |
+          python -m venv "$RUNNER_TEMP/music-rounds-poetry"
+          "$RUNNER_TEMP/music-rounds-poetry/bin/pip" install poetry==2.1.1
+          echo "$RUNNER_TEMP/music-rounds-poetry/bin" >> "$GITHUB_PATH"
       - run: poetry install --with dev
       - run: poetry run ruff check .
       - run: poetry run ruff format --check app tests
