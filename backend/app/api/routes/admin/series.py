@@ -98,6 +98,7 @@ class SeriesCreate(BaseModel):
     auto_start_next_round: bool = True
     cover_image_url: str | None = Field(default=None, max_length=1000)
     accent_color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    default_attribution_enabled: bool = False
     default_attribution_reveal_delay_seconds: int | None = Field(default=None, ge=0)
 
     @field_validator("timezone")
@@ -122,6 +123,7 @@ class SeriesUpdate(BaseModel):
     is_archived: bool | None = None
     cover_image_url: str | None = Field(default=None, max_length=1000)
     accent_color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    default_attribution_enabled: bool = False
     default_attribution_reveal_delay_seconds: int | None = Field(default=None, ge=0)
 
     @field_validator("timezone")
@@ -246,6 +248,7 @@ def update_series(
         "is_archived",
         "cover_image_url",
         "accent_color",
+        "default_attribution_enabled",
         "default_attribution_reveal_delay_seconds",
     ):
         if field not in payload.model_fields_set:
@@ -254,6 +257,15 @@ def update_series(
         if field == "round_plan" and value is not None:
             value = value.model_dump()
         setattr(series, field, value)
+    if (
+        "default_attribution_reveal_delay_seconds" in payload.model_fields_set
+        and "default_attribution_enabled" not in payload.model_fields_set
+    ):
+        series.default_attribution_enabled = (
+            payload.default_attribution_reveal_delay_seconds is not None
+        )
+    if not series.default_attribution_enabled:
+        series.default_attribution_reveal_delay_seconds = None
     db.commit()
     return _series_summary(series)
 
@@ -358,6 +370,12 @@ def create_series(
 ) -> dict[str, str]:
     _require_platform_admin(user)
     series = Series(**payload.model_dump())
+    if "default_attribution_enabled" not in payload.model_fields_set:
+        series.default_attribution_enabled = (
+            payload.default_attribution_reveal_delay_seconds is not None
+        )
+    if not series.default_attribution_enabled:
+        series.default_attribution_reveal_delay_seconds = None
     db.add(series)
     db.flush()
     db.add(SeriesAdmin(series_id=series.id, user_id=user.id))

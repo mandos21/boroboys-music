@@ -39,6 +39,7 @@ from app.db.models import (
     Track,
     User,
 )
+from app.services import attribution
 from app.services.authorization import is_series_admin
 from app.services.lifecycle import reconcile_round_status
 
@@ -159,6 +160,9 @@ def get_round(
         **round_timeline(round_),
         "seriesId": str(round_.series_id),
         "submissionLimit": limit,
+        "submissionCountsVisible": attribution.submission_counts_visible(
+            db, round_, attribution.get_publication(db, round_.id), user.id
+        ),
         "spotifyPlaylistUrl": (
             f"https://open.spotify.com/playlist/{playlist_id}" if playlist_id else None
         ),

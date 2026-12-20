@@ -216,7 +216,7 @@ img { display: block; max-width: 100%; }
 .spin { animation: spin .9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-.confirm-dialog { position: fixed; z-index: 61; top: 50%; left: 50%; width: min(calc(100% - 2rem), 29rem); padding: 1.35rem; border: 1px solid #e2e8f0; border-radius: 1rem; background: #fff; box-shadow: 0 28px 70px rgb(15 23 42 / 28%); transform: translate(-50%, -50%); }
+.confirm-dialog { position: fixed; z-index: 61; top: 50%; left: 50%; width: min(calc(100% - 2rem), 29rem); padding: 1.35rem; border: 1px solid #e2e8f0; border-radius: 1rem; background: #fff; box-shadow: 0 28px 70px rgb(15 23 42 / 28%); max-width: 29rem; max-height: calc(100dvh - 2rem); overflow-y: auto; }
 .confirm-dialog-icon { display: grid; width: 2.6rem; height: 2.6rem; place-items: center; border-radius: .75rem; background: #fff1f2; color: #be123c; }
 .confirm-dialog h2 { max-width: calc(100% - 3rem); margin: 1rem 0 .45rem; color: #1e293b; font-size: 1.25rem; letter-spacing: -.025em; }
 .confirm-dialog p { margin: 0; color: #58677d; font-size: .9rem; line-height: 1.55; }
@@ -625,3 +625,8 @@ html[data-theme="dark"] .evidence .evidence-refresh { border-color: #42684d; bac
 html[data-theme="dark"] .notification-toggle { border-color: #2c3d33; }
 html[data-theme="dark"] .notification-toggle-label { color: #eef8f0; }
 html[data-theme="dark"] .notification-toggle-description { color: #a7bbae; }
+
+html[data-theme="dark"] .confirm-dialog p { color: #a7bbae; }
+html[data-theme="dark"] .round-page-shell .eyebrow,
+html[data-theme="dark"] .round-page-shell .now-spinning > span:first-child { color: #86efac; }
+html[data-theme="dark"] .round-page-shell .submission-history .eyebrow { color: #a7bbae; }

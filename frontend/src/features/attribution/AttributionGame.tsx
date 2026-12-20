@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Disc3 } from "lucide-react";
 
 import { post } from "../../api/client";
 import type { components } from "../../api/schema";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { Button } from "../../components/ui/button";
 import { useToast } from "../../components/ui/ToastProvider";
 import "./attribution-shared.css";
@@ -275,8 +276,14 @@ export function AttributionGame({
   onRevealed,
 }: AttributionGameProps) {
   const { showToast } = useToast();
-  const guessable = useMemo(() => tracks.filter((entry) => !entry.isMine), [tracks]);
-  const ownTracks = useMemo(() => tracks.filter((entry) => entry.isMine), [tracks]);
+  const guessable = useMemo(
+    () => tracks.filter((entry) => !entry.isMine && entry.status === "accepted"),
+    [tracks],
+  );
+  const ownTracks = useMemo(
+    () => tracks.filter((entry) => entry.isMine && entry.status === "accepted"),
+    [tracks],
+  );
   // Your own submissions are already shown above as auto-filled, so your own
   // name is never a meaningful place to drag someone else's track.
   const guessableRoster = useMemo(
@@ -327,14 +334,11 @@ export function AttributionGame({
     return (
       <section id="round-submissions" className="panel attribution-game">
         <p className="eyebrow">Guess Who?</p>
-        <h2>Nobody else to guess yet</h2>
-        {status.revealAt && (
-          <p>
-            Names for the rest of the group reveal in{" "}
-            <AttributionCountdown revealAt={status.revealAt} />.
-          </p>
-        )}
+        <h2>No other submissions to guess</h2>
+        <p>You can skip to see the release.</p>
+        {status.revealAt && <AttributionCountdown revealAt={status.revealAt} />}
         <OwnTracks tracks={ownTracks} />
+        <SkipAttribution roundId={roundId} onRevealed={onRevealed} />
       </section>
     );
   }
@@ -388,8 +392,10 @@ export function AttributionGame({
       </div>
       <p className="attribution-instructions">
         Drag a track onto a name, or tap a track and then tap a name. Lock in your answers to see
-        how you did — right away, before everyone else's names reveal.
+        how you did and reveal who submitted each track.
+        {!status.revealAt && " There’s no time limit."}
       </p>
+      <SkipAttribution roundId={roundId} onRevealed={onRevealed} disabled={submit.isPending} />
       <OwnTracks tracks={ownTracks} />
       <div
         className="attribution-tray"
@@ -441,5 +447,59 @@ export function AttributionGame({
         </Button>
       </div>
     </section>
+  );
+}
+
+function SkipAttribution({
+  roundId,
+  onRevealed,
+  disabled = false,
+}: {
+  roundId: string;
+  onRevealed: () => void;
+  disabled?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const skipping = useRef(false);
+  const { showToast } = useToast();
+  const skip = useMutation({
+    mutationFn: () => post<AttributionStatus>(`/rounds/${roundId}/attribution/skip`, undefined),
+    onSuccess: () => {
+      setOpen(false);
+      onRevealed();
+    },
+    onError: () =>
+      showToast({
+        title: "Couldn’t skip Guess Who",
+        description: "We couldn’t confirm the skip. Refresh the page or try again.",
+        tone: "error",
+      }),
+    onSettled: () => {
+      skipping.current = false;
+    },
+  });
+  return (
+    <div className="attribution-skip">
+      <Button variant="outline" disabled={disabled || skip.isPending} onClick={() => setOpen(true)}>
+        Skip and reveal submissions
+      </Button>
+      <span className="field-hint">
+        Revealing the answers ends your chance to guess this round.
+      </span>
+      <ConfirmDialog
+        open={open}
+        title="Skip Guess Who and reveal the submissions?"
+        description="This reveals who submitted every track. You won’t be able to play Guess Who for this round afterward, even if you come back later. This cannot be undone."
+        confirmLabel="Skip and reveal submissions"
+        isPending={skip.isPending}
+        onOpenChange={(nextOpen) => {
+          if (!skipping.current) setOpen(nextOpen);
+        }}
+        onConfirm={() => {
+          skipping.current = true;
+          skip.mutate();
+        }}
+      />
+    </div>
   );
 }

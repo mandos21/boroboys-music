@@ -82,6 +82,7 @@ class RoundPreviewResponse(ApiResponse):
 
 
 class RoundDetailResponse(RoundPreviewResponse):
+    submission_counts_visible: bool
     series_id: str
     submission_limit: int
     spotify_playlist_url: str | None
@@ -156,6 +157,7 @@ class AttributionStatusResponse(ApiResponse):
     enabled: bool
     published: bool
     revealed: bool
+    skipped: bool
     reveal_at: datetime | None
     roster: list[AttributionRosterMemberResponse]
     game: AttributionGameResponse | None
@@ -423,6 +425,7 @@ class AdminSeriesResponse(ApiResponse):
     is_archived: bool
     cover_image_url: str | None
     accent_color: str | None
+    default_attribution_enabled: bool
     default_attribution_reveal_delay_seconds: int | None
 
 
@@ -444,6 +447,7 @@ class AdminRoundResponse(ApiResponse):
     submission_limit: int
     prompt: str | None
     publisher_account_id: str | None
+    attribution_enabled: bool
     attribution_reveal_delay_seconds: int | None
 
 

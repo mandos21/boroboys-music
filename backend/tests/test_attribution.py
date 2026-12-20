@@ -91,7 +91,7 @@ def test_reveal_at_is_publication_completion_plus_the_configured_delay(
     make_round: Callable[..., Round],
 ) -> None:
     series = make_series()
-    round_ = make_round(series, attribution_reveal_delay_seconds=3600)
+    round_ = make_round(series, attribution_enabled=True, attribution_reveal_delay_seconds=3600)
     published_at = datetime.now(UTC) - timedelta(minutes=5)
     publication = Publication(
         round_id=round_.id,
@@ -121,7 +121,12 @@ def test_is_revealed_for_waits_for_the_delay_or_a_completed_guess(
     viewer = make_user(name="Viewer")
     other = make_user(name="Other")
     series = make_series()
-    round_ = make_round(series, attribution_reveal_delay_seconds=3600, members=[viewer, other])
+    round_ = make_round(
+        series,
+        attribution_enabled=True,
+        attribution_reveal_delay_seconds=3600,
+        members=[viewer, other],
+    )
     account = ExternalAccount(
         user_id=viewer.id,
         provider=ExternalProvider.SPOTIFY,
@@ -173,6 +178,7 @@ def test_round_awards_follow_the_same_personal_reveal_gate(
         make_series(),
         members=[viewer],
         status=RoundStatus.PUBLISHED,
+        attribution_enabled=True,
         attribution_reveal_delay_seconds=3600,
     )
     account = ExternalAccount(
@@ -222,6 +228,7 @@ def test_submit_guesses_scores_correctly_and_excludes_the_viewers_own_submission
     series = make_series()
     round_ = make_round(
         series,
+        attribution_enabled=True,
         attribution_reveal_delay_seconds=3600,
         submission_limit=5,
         members=[viewer, alice, bob],
@@ -265,7 +272,11 @@ def test_submit_guesses_rejects_a_repeat_attempt(
     alice = make_user(name="Alice")
     series = make_series()
     round_ = make_round(
-        series, attribution_reveal_delay_seconds=3600, submission_limit=5, members=[viewer, alice]
+        series,
+        attribution_enabled=True,
+        attribution_reveal_delay_seconds=3600,
+        submission_limit=5,
+        members=[viewer, alice],
     )
     alice_submission = make_submission(round_, alice, make_track())
     db.commit()
@@ -290,7 +301,11 @@ def test_submit_guesses_requires_the_round_to_have_published(
     alice = make_user(name="Alice")
     series = make_series()
     round_ = make_round(
-        series, attribution_reveal_delay_seconds=3600, submission_limit=5, members=[viewer, alice]
+        series,
+        attribution_enabled=True,
+        attribution_reveal_delay_seconds=3600,
+        submission_limit=5,
+        members=[viewer, alice],
     )
     alice_submission = make_submission(round_, alice, make_track())
     db.commit()
@@ -313,6 +328,7 @@ def test_submit_guesses_rejects_incomplete_or_mismatched_coverage(
     series = make_series()
     round_ = make_round(
         series,
+        attribution_enabled=True,
         attribution_reveal_delay_seconds=3600,
         submission_limit=5,
         members=[viewer, alice, bob],
@@ -339,7 +355,11 @@ def test_submit_guesses_rejects_a_guess_for_a_non_member(
     outsider = make_user(name="Outsider")
     series = make_series()
     round_ = make_round(
-        series, attribution_reveal_delay_seconds=3600, submission_limit=5, members=[viewer, alice]
+        series,
+        attribution_enabled=True,
+        attribution_reveal_delay_seconds=3600,
+        submission_limit=5,
+        members=[viewer, alice],
     )
     alice_submission = make_submission(round_, alice, make_track())
     db.commit()
@@ -368,6 +388,7 @@ def test_submit_guesses_rejects_a_guess_for_a_member_who_submitted_nothing(
     series = make_series()
     round_ = make_round(
         series,
+        attribution_enabled=True,
         attribution_reveal_delay_seconds=3600,
         submission_limit=5,
         members=[viewer, alice, quiet_member],
@@ -395,6 +416,7 @@ def test_attribution_status_roster_excludes_members_who_submitted_nothing(
     round_ = make_round(series, submission_limit=5, members=[viewer, alice, quiet_member])
     make_submission(round_, viewer, make_track())
     make_submission(round_, alice, make_track())
+    round_.attribution_enabled = True
     round_.attribution_reveal_delay_seconds = 3600
     db.commit()
     _publish(db, round_, viewer)
@@ -424,7 +446,11 @@ def test_submit_guesses_enforces_each_members_submission_limit(
     alice = make_user(name="Alice")
     series = make_series()
     round_ = make_round(
-        series, attribution_reveal_delay_seconds=3600, submission_limit=3, members=[viewer, alice]
+        series,
+        attribution_enabled=True,
+        attribution_reveal_delay_seconds=3600,
+        submission_limit=3,
+        members=[viewer, alice],
     )
     # Alice only actually submitted one track...
     alice_submission = make_submission(round_, alice, make_track(name="Alice's only pick"))
@@ -528,6 +554,7 @@ def test_list_round_submissions_hides_identity_until_revealed_then_shows_it(
     round_ = make_round(series, submission_limit=5, members=[viewer, alice])
     make_submission(round_, viewer, make_track(name="Mine"))
     alice_submission = make_submission(round_, alice, make_track(name="Alice's pick"))
+    round_.attribution_enabled = True
     round_.attribution_reveal_delay_seconds = 3600
     db.commit()
     _publish(db, round_, viewer)
@@ -578,6 +605,7 @@ def test_submission_counts_hide_totals_while_attribution_is_hidden(
     series = make_series()
     round_ = make_round(series, submission_limit=5, members=[viewer, alice])
     make_submission(round_, alice, make_track())
+    round_.attribution_enabled = True
     round_.attribution_reveal_delay_seconds = 3600
     db.commit()
     _publish(db, round_, viewer)
@@ -607,6 +635,7 @@ def test_attribution_status_reports_roster_and_locked_in_game(
     round_ = make_round(series, submission_limit=5, members=[viewer, alice])
     make_submission(round_, viewer, make_track())
     alice_submission = make_submission(round_, alice, make_track())
+    round_.attribution_enabled = True
     round_.attribution_reveal_delay_seconds = 3600
     db.commit()
     _publish(db, round_, viewer)
@@ -669,6 +698,7 @@ def test_leaderboard_ranks_by_accuracy_then_by_track_count(
     series = make_series()
     round_ = make_round(
         series,
+        attribution_enabled=True,
         attribution_reveal_delay_seconds=3600,
         submission_limit=5,
         members=[publisher, sharp, so_so, never_played],
@@ -704,7 +734,7 @@ def test_leaderboard_ranks_by_accuracy_then_by_track_count(
     assert never_played.id not in [user.id for user, _c, _t in board]
 
 
-def test_a_round_with_no_delay_configured_has_the_game_disabled_entirely(
+def test_a_round_with_guess_who_disabled_reveals_immediately(
     db: Session,
     make_user: Callable[..., User],
     make_series: Callable[..., Series],
@@ -712,7 +742,7 @@ def test_a_round_with_no_delay_configured_has_the_game_disabled_entirely(
     make_track: Callable[..., Track],
     make_submission: Callable[..., Submission],
 ) -> None:
-    """`attribution_reveal_delay_seconds=None` (the default) means "no game" -
+    """`attribution_enabled=False` (the default) means "no game" -
     identity reveals the instant the round publishes, same as before the
     guessing game existed, and guesses can't be recorded at all."""
     viewer = make_user(name="Viewer", admin=True)
@@ -754,6 +784,7 @@ def test_attribution_breakdown_groups_songs_by_submitter_with_group_and_personal
     series = make_series()
     round_ = make_round(
         series,
+        attribution_enabled=True,
         attribution_reveal_delay_seconds=3600,
         submission_limit=5,
         members=[viewer, alice, bob],
@@ -845,6 +876,7 @@ def test_attribution_breakdown_nulls_your_stats_when_the_viewer_hasnt_played(
     series = make_series()
     round_ = make_round(
         series,
+        attribution_enabled=True,
         attribution_reveal_delay_seconds=3600,
         submission_limit=5,
         members=[viewer, alice, bob],
@@ -896,6 +928,7 @@ def test_attribution_breakdown_requires_the_requester_to_be_revealed(
     series = make_series()
     round_ = make_round(
         series,
+        attribution_enabled=True,
         attribution_reveal_delay_seconds=3600,
         submission_limit=5,
         members=[viewer, alice, bystander],
@@ -920,3 +953,182 @@ def test_attribution_breakdown_requires_the_requester_to_be_revealed(
     with pytest.raises(HTTPException) as excinfo:
         get_attribution_breakdown(round_.id, db, bystander)
     assert excinfo.value.status_code == 403
+
+
+@pytest.mark.parametrize("action", ["finish", "skip"])
+def test_unlimited_game_hides_counts_before_and_after_publication_until_personal_reveal(
+    db, make_user, make_series, make_round, make_track, make_submission, action
+):
+    from app.api.routes.rounds import get_round, skip_attribution_game
+
+    viewer = make_user(name="Viewer", admin=True)
+    alice = make_user(name="Alice")
+    round_ = make_round(make_series(), attribution_enabled=True, members=[viewer, alice])
+    own = make_submission(round_, viewer, make_track(name="My pick"))
+    other = make_submission(round_, alice, make_track(name="Secret pick"), note="A secret note")
+    db.commit()
+
+    assert get_round(round_.id, db, viewer)["submissionCountsVisible"] is False
+    assert list_round_submission_counts(round_.id, db, viewer) == []
+    assert get_attribution_status(round_.id, db, viewer)["roster"] == []
+    assert [row["id"] for row in list_round_submissions(round_.id, db, viewer)] == [str(own.id)]
+    with pytest.raises(HTTPException) as not_published:
+        skip_attribution_game(round_.id, db, viewer)
+    assert not_published.value.status_code == 409
+
+    publication = _publish(db, round_, viewer, published_at=datetime.now(UTC) - timedelta(days=365))
+    assert attribution.reveal_at(round_, publication) is None
+    assert attribution.is_revealed_for(db, round_, publication, viewer.id) is False
+    assert get_round(round_.id, db, viewer)["submissionCountsVisible"] is False
+    assert list_round_submission_counts(round_.id, db, viewer) == []
+    anonymous = next(
+        row for row in list_round_submissions(round_.id, db, viewer) if row["id"] == str(other.id)
+    )
+    assert anonymous["contributor"] is None
+    assert anonymous["note"] is None
+    if action == "finish":
+        attribution.submit_guesses(db, round_, viewer, {other.id: alice.id})
+        db.commit()
+    else:
+        skipped = skip_attribution_game(round_.id, db, viewer)
+        assert skipped["skipped"] is True
+        assert skipped["game"] is None
+        # Repeated requests have no additional effect and do not create a score.
+        assert skip_attribution_game(round_.id, db, viewer)["skipped"] is True
+        assert attribution.leaderboard(db, round_.id) == []
+        assert get_attribution_breakdown(round_.id, db, viewer)[0]["yourTotalCount"] is None
+
+    assert get_round(round_.id, db, viewer)["submissionCountsVisible"] is True
+    assert sorted(row["count"] for row in list_round_submission_counts(round_.id, db, viewer)) == [
+        1,
+        1,
+    ]
+    revealed = next(
+        row for row in list_round_submissions(round_.id, db, viewer) if row["id"] == str(other.id)
+    )
+    assert revealed["contributor"]["id"] == str(alice.id)
+    assert revealed["note"] == "A secret note"
+    assert get_round(round_.id, db, alice)["submissionCountsVisible"] is False
+    assert list_round_submission_counts(round_.id, db, alice) == []
+    with pytest.raises(attribution.AttributionError, match="skipped|already been submitted"):
+        attribution.submit_guesses(db, round_, viewer, {other.id: alice.id})
+
+
+def test_expired_timed_game_cannot_record_guesses(
+    db, make_user, make_series, make_round, make_track, make_submission
+):
+    viewer = make_user(admin=True)
+    alice = make_user()
+    round_ = make_round(
+        make_series(),
+        attribution_enabled=True,
+        attribution_reveal_delay_seconds=60,
+        members=[viewer, alice],
+    )
+    other = make_submission(round_, alice, make_track())
+    db.commit()
+    _publish(db, round_, viewer, published_at=datetime.now(UTC) - timedelta(hours=1))
+    with pytest.raises(attribution.AttributionError, match="already been revealed"):
+        attribution.submit_guesses(db, round_, viewer, {other.id: alice.id})
+    assert attribution.get_game(db, round_.id, viewer.id) is None
+
+
+def test_skip_empty_game_is_permanent_and_never_creates_a_score(
+    db, make_user, make_series, make_round, make_track, make_submission
+):
+    from app.api.routes.rounds import skip_attribution_game
+
+    viewer = make_user(admin=True)
+    round_ = make_round(make_series(), attribution_enabled=True, members=[viewer])
+    make_submission(round_, viewer, make_track())
+    db.commit()
+    _publish(db, round_, viewer)
+    status = skip_attribution_game(round_.id, db, viewer)
+    assert status["revealed"] is True
+    assert status["game"] is None
+    assert status["leaderboard"] == []
+    with pytest.raises(attribution.AttributionError, match="skipped"):
+        attribution.submit_guesses(db, round_, viewer, {})
+
+
+def test_concurrent_skip_and_submit_record_only_one_outcome(engine):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from app.db.models import AttributionGuess
+
+    now = datetime.now(UTC)
+    with Session(engine) as setup:
+        viewer = User(oidc_issuer="https://issuer.test", oidc_subject="racing-viewer")
+        other = User(oidc_issuer="https://issuer.test", oidc_subject="racing-other")
+        series = Series(name="Racing", slug="racing", timezone="UTC")
+        setup.add_all([viewer, other, series])
+        setup.flush()
+        round_ = Round(
+            series_id=series.id,
+            title="Racing round",
+            timezone="UTC",
+            submission_limit=3,
+            opens_at=now - timedelta(days=3),
+            closes_at=now - timedelta(days=2),
+            publish_at=now - timedelta(days=1),
+            status=RoundStatus.PUBLISHED,
+            attribution_enabled=True,
+        )
+        account = ExternalAccount(
+            user_id=viewer.id, provider=ExternalProvider.SPOTIFY, provider_subject="racing-account"
+        )
+        track = Track(spotify_track_id="racing-track", name="Racing track", artist="Artist")
+        setup.add_all([round_, account, track])
+        setup.flush()
+        submission = Submission(
+            round_id=round_.id, contributor_id=other.id, track_id=track.id, status="accepted"
+        )
+        setup.add_all(
+            [
+                submission,
+                RoundMember(round_id=round_.id, user_id=other.id),
+                Publication(
+                    round_id=round_.id,
+                    publisher_account_id=account.id,
+                    idempotency_key="racing-publication",
+                    state=PublicationState.PUBLISHED,
+                    published_at=now,
+                ),
+            ]
+        )
+        setup.commit()
+        round_id, viewer_id, other_id, submission_id = round_.id, viewer.id, other.id, submission.id
+    barrier = Barrier(2)
+
+    def run(action):
+        with Session(engine) as session:
+            round_ = session.get(Round, round_id)
+            viewer = session.get(User, viewer_id)
+            barrier.wait(timeout=5)
+            try:
+                if action == "skip":
+                    attribution.skip_game(session, round_, viewer)
+                else:
+                    attribution.submit_guesses(session, round_, viewer, {submission_id: other_id})
+                session.commit()
+                return "saved"
+            except attribution.AttributionError:
+                session.rollback()
+                return "blocked"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(run, ["skip", "submit"]))
+    assert outcomes[0] == "saved"
+    with Session(engine) as session:
+        games = list(
+            session.scalars(select(AttributionGame).where(AttributionGame.round_id == round_id))
+        )
+        assert len(games) == 1
+        game = games[0]
+        assert (game.skipped_at is not None) != (game.submitted_at is not None)
+        guesses = list(
+            session.scalars(select(AttributionGuess).where(AttributionGuess.game_id == game.id))
+        )
+        assert len(guesses) == (0 if game.skipped_at else 1)
+        assert outcomes[1] == ("blocked" if game.skipped_at else "saved")

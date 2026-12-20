@@ -246,6 +246,10 @@
       },
       "AdminRoundDetailResponse": {
         "properties": {
+          "attributionEnabled": {
+            "title": "Attributionenabled",
+            "type": "boolean"
+          },
           "attributionRevealDelaySeconds": {
             "anyOf": [
               {
@@ -344,6 +348,7 @@
           "submissionLimit",
           "prompt",
           "publisherAccountId",
+          "attributionEnabled",
           "attributionRevealDelaySeconds",
           "seriesId",
           "timezone",
@@ -417,6 +422,10 @@
       },
       "AdminRoundResponse": {
         "properties": {
+          "attributionEnabled": {
+            "title": "Attributionenabled",
+            "type": "boolean"
+          },
           "attributionRevealDelaySeconds": {
             "anyOf": [
               {
@@ -492,6 +501,7 @@
           "submissionLimit",
           "prompt",
           "publisherAccountId",
+          "attributionEnabled",
           "attributionRevealDelaySeconds"
         ],
         "title": "AdminRoundResponse",
@@ -542,6 +552,10 @@
               }
             ],
             "title": "Coverimageurl"
+          },
+          "defaultAttributionEnabled": {
+            "title": "Defaultattributionenabled",
+            "type": "boolean"
           },
           "defaultAttributionRevealDelaySeconds": {
             "anyOf": [
@@ -632,6 +646,7 @@
           "isArchived",
           "coverImageUrl",
           "accentColor",
+          "defaultAttributionEnabled",
           "defaultAttributionRevealDelaySeconds",
           "groups",
           "rounds"
@@ -666,6 +681,10 @@
               }
             ],
             "title": "Coverimageurl"
+          },
+          "defaultAttributionEnabled": {
+            "title": "Defaultattributionenabled",
+            "type": "boolean"
           },
           "defaultAttributionRevealDelaySeconds": {
             "anyOf": [
@@ -742,6 +761,7 @@
           "isArchived",
           "coverImageUrl",
           "accentColor",
+          "defaultAttributionEnabled",
           "defaultAttributionRevealDelaySeconds"
         ],
         "title": "AdminSeriesResponse",
@@ -1016,12 +1036,17 @@
             },
             "title": "Roster",
             "type": "array"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "boolean"
           }
         },
         "required": [
           "enabled",
           "published",
           "revealed",
+          "skipped",
           "revealAt",
           "roster",
           "game",
@@ -2355,6 +2380,11 @@
       },
       "RoundCreate": {
         "properties": {
+          "attribution_enabled": {
+            "default": false,
+            "title": "Attribution Enabled",
+            "type": "boolean"
+          },
           "attribution_reveal_delay_seconds": {
             "anyOf": [
               {
@@ -2555,6 +2585,10 @@
             "title": "Status",
             "type": "string"
           },
+          "submissionCountsVisible": {
+            "title": "Submissioncountsvisible",
+            "type": "boolean"
+          },
           "submissionLimit": {
             "title": "Submissionlimit",
             "type": "integer"
@@ -2578,6 +2612,7 @@
           "submittedCount",
           "contributorCount",
           "prompt",
+          "submissionCountsVisible",
           "seriesId",
           "submissionLimit",
           "spotifyPlaylistUrl",
@@ -2687,6 +2722,11 @@
       },
       "RoundUpdate": {
         "properties": {
+          "attribution_enabled": {
+            "default": false,
+            "title": "Attribution Enabled",
+            "type": "boolean"
+          },
           "attribution_reveal_delay_seconds": {
             "anyOf": [
               {
@@ -3003,6 +3043,11 @@
               }
             ],
             "title": "Cover Image Url"
+          },
+          "default_attribution_enabled": {
+            "default": false,
+            "title": "Default Attribution Enabled",
+            "type": "boolean"
           },
           "default_attribution_reveal_delay_seconds": {
             "anyOf": [
@@ -3520,6 +3565,11 @@
               }
             ],
             "title": "Cover Image Url"
+          },
+          "default_attribution_enabled": {
+            "default": false,
+            "title": "Default Attribution Enabled",
+            "type": "boolean"
           },
           "default_attribution_reveal_delay_seconds": {
             "anyOf": [
@@ -6697,6 +6747,49 @@
         ]
       }
     },
+    "/api/v1/rounds/{round_id}/attribution/skip": {
+      "post": {
+        "operationId": "skip_attribution_game_api_v1_rounds__round_id__attribution_skip_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "round_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Round Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttributionStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Skip Attribution Game",
+        "tags": [
+          "rounds"
+        ]
+      }
+    },
     "/api/v1/rounds/{round_id}/awards": {
       "get": {
         "operationId": "get_round_awards_api_v1_rounds__round_id__awards_get",
@@ -7005,7 +7098,7 @@
     },
     "/api/v1/rounds/{round_id}/submission-counts": {
       "get": {
-        "description": "How many tracks each active round member has shared, never which ones.\n\nLets the group see who's still quiet while a round is open without\nspoiling anyone's picks before `/submissions` reveals them at publication.\nOnce published, exact per-person counts would let a guesser in the\nattribution game deduce assignments by elimination, so this stays empty\nfor a viewer until their own reveal condition is met too.",
+        "description": "How many tracks each active round member has shared, never which ones.\n\nGuess Who rounds hide these before and after publication until this\nviewer finishes or skips, or an explicitly configured timer expires.",
         "operationId": "list_round_submission_counts_api_v1_rounds__round_id__submission_counts_get",
         "parameters": [
           {

@@ -4,6 +4,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 
 import { patch } from "../../api/client";
+import { Switch } from "../../components/ui/switch";
 import { Button } from "../../components/ui/button";
 import { useToast } from "../../components/ui/ToastProvider";
 import { toZonedInput, zonedInputToIso } from "../../lib/time";
@@ -19,6 +20,7 @@ type SettingsValues = {
   prompt: string;
   publisherAccountId: string;
   guessWhoEnabled: boolean;
+  guessWhoTimed: boolean;
   guessWhoDelayMinutes: string;
 };
 
@@ -42,10 +44,16 @@ function settingsSchema(timezone: string) {
       prompt: z.string().max(2000),
       publisherAccountId: z.string(),
       guessWhoEnabled: z.boolean(),
-      guessWhoDelayMinutes: z
-        .string()
-        .refine((value) => /^\d+$/.test(value.trim()), "Use a whole number of minutes."),
+      guessWhoTimed: z.boolean(),
+      guessWhoDelayMinutes: z.string(),
     })
+    .refine(
+      (value) =>
+        !value.guessWhoEnabled ||
+        !value.guessWhoTimed ||
+        /^\d+$/.test(value.guessWhoDelayMinutes.trim()),
+      { path: ["guessWhoDelayMinutes"], message: "Use a whole number of minutes." },
+    )
     .refine(
       (value) =>
         zonedInputToIso(value.opensAt, timezone)! < zonedInputToIso(value.closesAt, timezone)!,
@@ -70,7 +78,8 @@ function valuesFor(round: AdminRound): SettingsValues {
     submissionLimit: String(round.submissionLimit),
     prompt: round.prompt ?? "",
     publisherAccountId: round.publisherAccountId ?? "",
-    guessWhoEnabled: round.attributionRevealDelaySeconds !== null,
+    guessWhoEnabled: round.attributionEnabled,
+    guessWhoTimed: round.attributionRevealDelaySeconds !== null,
     guessWhoDelayMinutes: String(
       round.attributionRevealDelaySeconds !== null
         ? Math.round(round.attributionRevealDelaySeconds / 60)
@@ -99,6 +108,7 @@ export function RoundSettingsForm({
   const closesAt = useWatch({ control: form.control, name: "closesAt" });
   const publisherAccountId = useWatch({ control: form.control, name: "publisherAccountId" });
   const guessWhoEnabled = useWatch({ control: form.control, name: "guessWhoEnabled" });
+  const guessWhoTimed = useWatch({ control: form.control, name: "guessWhoTimed" });
   const saveRound = useMutation({
     mutationFn: (values: SettingsValues) =>
       patch(`/admin/rounds/${round.id}`, {
@@ -109,9 +119,11 @@ export function RoundSettingsForm({
         submission_limit: Number(values.submissionLimit),
         prompt: values.prompt.trim() || null,
         publisher_account_id: values.publisherAccountId || null,
-        attribution_reveal_delay_seconds: values.guessWhoEnabled
-          ? Number(values.guessWhoDelayMinutes) * 60
-          : null,
+        attribution_enabled: values.guessWhoEnabled,
+        attribution_reveal_delay_seconds:
+          values.guessWhoEnabled && values.guessWhoTimed
+            ? Number(values.guessWhoDelayMinutes) * 60
+            : null,
       }),
     onSuccess: () => {
       onSaved();
@@ -175,17 +187,39 @@ export function RoundSettingsForm({
         />
         {error("prompt") && <span className="error-message">{error("prompt")}</span>}
       </label>
-      <label className="check-label">
-        <input type="checkbox" {...register("guessWhoEnabled")} />
-        Enable the "Guess Who?" game once this round publishes
+      <label className="notification-toggle">
+        <span>Enable the "Guess Who?" game once this round publishes</span>
+        <Switch
+          checked={guessWhoEnabled}
+          onCheckedChange={(checked) =>
+            form.setValue("guessWhoEnabled", checked, { shouldDirty: true })
+          }
+        />
       </label>
       {guessWhoEnabled && (
+        <>
+          <p className="field-hint">
+            No time limit by default. Each person can finish guessing or skip to reveal the
+            submissions.
+          </p>
+          <label className="notification-toggle">
+            <span>Automatically reveal after a time limit</span>
+            <Switch
+              checked={guessWhoTimed}
+              onCheckedChange={(checked) =>
+                form.setValue("guessWhoTimed", checked, { shouldDirty: true })
+              }
+            />
+          </label>
+        </>
+      )}
+      {guessWhoEnabled && guessWhoTimed && (
         <label>
           Minutes to keep names hidden after publishing
           <input type="number" min="0" {...register("guessWhoDelayMinutes")} />
           <span className="field-hint">
             Tracks are visible right away; who submitted them stays hidden for this long, or until
-            someone finishes guessing (which reveals it early for them only).
+            someone finishes guessing or skips (which reveals it early for them only).
           </span>
           {error("guessWhoDelayMinutes") && (
             <span className="error-message">{error("guessWhoDelayMinutes")}</span>

@@ -1,18 +1,7 @@
-"""The "guess who submitted what" game that gates identity reveal after publication.
+"""Viewer-specific, one-shot guessing or skipping before revealing submitters.
 
-Submissions and their track data become visible the moment a round actually
-publishes (see `app.api.routes.rounds.discovery`), but *who submitted what*
-stays hidden - either until a configured delay after that publication elapses,
-or until the viewer locks in a full set of guesses, whichever comes first. A
-guess attempt is one-shot: once submitted, `AttributionGame.submitted_at` is
-set and the game cannot be replayed or edited.
-
-The game itself is a series/round-configurable option, not a fixed part of
-publishing: `Round.attribution_reveal_delay_seconds` (and its series-level
-default) being `None` means the game is off for that round, and identity
-reveals the instant it publishes - exactly the pre-game behavior. Any
-non-negative value, including `0`, turns it on with that many seconds of
-hidden delay.
+Enabled games have no expiry unless an optional reveal delay is configured.
+A completed or skipped game permanently unlocks answers for that viewer.
 """
 
 from __future__ import annotations
@@ -59,15 +48,17 @@ def get_publication(db: Session, round_id: uuid.UUID) -> Publication | None:
 
 
 def is_game_enabled(round_: Round) -> bool:
-    return round_.attribution_reveal_delay_seconds is not None
+    return round_.attribution_enabled
 
 
 def reveal_at(round_: Round, publication: Publication | None) -> datetime | None:
     if publication is None or publication.published_at is None:
         return None
+    if not is_game_enabled(round_):
+        return publication.published_at
     delay = round_.attribution_reveal_delay_seconds
     if delay is None:
-        return publication.published_at
+        return None
     return publication.published_at + timedelta(seconds=delay)
 
 
@@ -106,20 +97,50 @@ def leaderboard(db: Session, round_id: uuid.UUID) -> list[tuple[User, int, int]]
 def is_revealed_for(
     db: Session, round_: Round, publication: Publication | None, user_id: uuid.UUID
 ) -> bool:
-    """Whether this viewer currently sees who submitted what.
-
-    True once the configured delay after publication has elapsed for anyone,
-    or as soon as this specific viewer has locked in their own guesses -
-    guessing is a personal, immediate unlock rather than something that waits
-    for the shared timer too.
-    """
-    reveal_time = reveal_at(round_, publication)
-    if reveal_time is None:
+    """Published answers unlock on completion, skip, or an optional deadline."""
+    if publication is None or publication.published_at is None:
         return False
-    if datetime.now(UTC) >= reveal_time:
+    if not is_game_enabled(round_):
+        return True
+    reveal_time = reveal_at(round_, publication)
+    if reveal_time is not None and datetime.now(UTC) >= reveal_time:
         return True
     game = get_game(db, round_.id, user_id)
-    return game is not None and game.submitted_at is not None
+    return game is not None and (game.submitted_at is not None or game.skipped_at is not None)
+
+
+def submission_counts_visible(
+    db: Session, round_: Round, publication: Publication | None, user_id: uuid.UUID
+) -> bool:
+    # Hide counts even while submissions are open: remembering them would
+    # make it possible to solve the game by elimination after publication.
+    return not is_game_enabled(round_) or is_revealed_for(db, round_, publication, user_id)
+
+
+def _lock_published_game(db: Session, round_: Round) -> Publication:
+    # Serialize submit and skip, including requests from separate browser tabs.
+    # Refresh the already-loaded round after obtaining its lock.
+    db.execute(
+        select(Round)
+        .where(Round.id == round_.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).scalar_one()
+    if not is_game_enabled(round_):
+        raise AttributionError("the guessing game is not enabled for this round")
+    publication = get_publication(db, round_.id)
+    if publication is None or publication.published_at is None:
+        raise AttributionError("the round has not published yet")
+    return publication
+
+
+def skip_game(db: Session, round_: Round, user: User) -> None:
+    """Permanently reveal answers without creating a score. Safe to retry."""
+    _lock_published_game(db, round_)
+    if get_game(db, round_.id, user.id) is not None:
+        return
+    db.add(AttributionGame(round_id=round_.id, user_id=user.id, skipped_at=datetime.now(UTC)))
+    db.flush()
 
 
 def _guessable_submissions(
@@ -242,13 +263,15 @@ def submit_guesses(
     guesses: dict[uuid.UUID, uuid.UUID],
 ) -> AttributionResult:
     """Score and permanently record one attempt. Raises on any invalid or repeat attempt."""
-    if not is_game_enabled(round_):
-        raise AttributionError("the guessing game is not enabled for this round")
-    publication = get_publication(db, round_.id)
-    if publication is None or publication.published_at is None:
-        raise AttributionError("the round has not published yet")
-    if get_game(db, round_.id, user.id) is not None:
+    publication = _lock_published_game(db, round_)
+    game = get_game(db, round_.id, user.id)
+    if game is not None:
+        if game.skipped_at is not None:
+            raise AttributionError("you skipped this game and can no longer submit guesses")
         raise AttributionError("guesses have already been submitted for this round")
+    deadline = reveal_at(round_, publication)
+    if deadline is not None and datetime.now(UTC) >= deadline:
+        raise AttributionError("answers have already been revealed for this round")
 
     submissions = _guessable_submissions(db, round_.id, user.id)
     guessable_ids = {submission.id for submission in submissions}

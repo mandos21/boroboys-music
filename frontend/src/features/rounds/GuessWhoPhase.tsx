@@ -15,15 +15,15 @@ export function GuessWhoPhase({ roundId, linked = false }: { roundId: string; li
       const phase = query.state.data;
       return phase?.enabled &&
         phase.published &&
-        phase.revealAt &&
-        new Date(phase.revealAt).getTime() > Date.now()
+        (!phase.revealAt || new Date(phase.revealAt).getTime() > Date.now())
         ? 60_000
         : false;
     },
   });
   const status = attribution.data;
-  if (!status?.enabled || !status.published || !status.revealAt) return null;
-  if (new Date(status.revealAt).getTime() <= attribution.dataUpdatedAt) return null;
+  if (!status?.enabled || !status.published) return null;
+  if (status.revealAt && new Date(status.revealAt).getTime() <= attribution.dataUpdatedAt)
+    return null;
   const label = status.revealed ? "Guess Who? See results" : "Guess Who? Make your picks";
   if (linked)
     return (

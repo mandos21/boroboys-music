@@ -64,6 +64,7 @@ const baseRound = {
   closesAt: "2026-09-30T00:00:00Z",
   publishAt: "2026-10-01T00:00:00Z",
   submissionLimit: 2,
+  submissionCountsVisible: true,
   canManage: false,
   isMember: true,
   declinedFurtherSubmissions: false,
@@ -193,9 +194,11 @@ describe("RoundPage", () => {
     expect(
       await screen.findByRole("heading", { name: "Loading tracks for Guess Who?" }),
     ).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Nobody else to guess yet" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "No other submissions to guess" })).toBeNull();
     releaseSubmissions([]);
-    expect(await screen.findByRole("heading", { name: "Nobody else to guess yet" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "No other submissions to guess" }),
+    ).toBeTruthy();
   });
 
   it("does not show Guess Who analysis for a published round with the game disabled", async () => {

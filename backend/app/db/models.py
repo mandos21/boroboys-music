@@ -213,9 +213,10 @@ class Series(UUIDTimestampMixin, Base):
     mattermost_webhook_ciphertext: Mapped[str | None] = mapped_column(Text)
     mattermost_webhook_key_version: Mapped[str | None] = mapped_column(String(64))
     use_shared_mattermost: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
-    # Default for new rounds' `attribution_reveal_delay_seconds`. Null means
-    # submitters reveal immediately on publication, matching behavior before
-    # the guessing game existed.
+    # New rounds snapshot both settings. Enabled with no delay means no expiry.
+    default_attribution_enabled: Mapped[bool] = mapped_column(
+        Boolean, default=False, nullable=False
+    )
     default_attribution_reveal_delay_seconds: Mapped[int | None] = mapped_column(Integer)
 
 
@@ -326,10 +327,9 @@ class Round(UUIDTimestampMixin, Base):
     # its timeline, or a successor created already open - so the announcement
     # keys off the state rather than off whichever code path changed it.
     opened_announced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # How long after actual publication the guessing game keeps submitter
-    # identity hidden from a viewer who hasn't finished guessing. Null means
-    # instant reveal on publish, matching behavior before the guessing game
-    # existed. Snapshotted from the series default when the round is created.
+    # An enabled game with no delay keeps identities hidden until the viewer
+    # finishes or skips. Snapshotted from the series when the round is created.
+    attribution_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     attribution_reveal_delay_seconds: Mapped[int | None] = mapped_column(Integer)
 
 
@@ -564,14 +564,17 @@ class PublicationItem(UUIDTimestampMixin, Base):
 class AttributionGame(UUIDTimestampMixin, Base):
     """One viewer's attempt at guessing who submitted what in a published round.
 
-    A row exists as soon as a viewer starts guessing; `submitted_at` stays
-    null until they lock in final answers, at which point it and the score
-    columns become immutable - there is no re-guessing after seeing results.
+    Finishing or skipping creates a permanent record. Skipped games have no
+    score and never appear on the leaderboard.
     """
 
     __tablename__ = "attribution_games"
     __table_args__ = (
         UniqueConstraint("round_id", "user_id", name="uq_attribution_games_round_user"),
+        CheckConstraint(
+            "skipped_at IS NULL OR submitted_at IS NULL",
+            name="ck_attribution_games_finished_or_skipped",
+        ),
     )
 
     round_id: Mapped[uuid.UUID] = mapped_column(
@@ -581,6 +584,7 @@ class AttributionGame(UUIDTimestampMixin, Base):
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    skipped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     correct_count: Mapped[int | None] = mapped_column(Integer)
     total_count: Mapped[int | None] = mapped_column(Integer)
 

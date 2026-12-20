@@ -11,6 +11,7 @@ from app.api.routes.rounds.attribution import (
     AttributionGuessInput,
     get_attribution_breakdown,
     get_attribution_status,
+    skip_attribution_game,
     submit_attribution_guesses,
 )
 from app.api.routes.rounds.awards import get_round_awards
@@ -66,6 +67,7 @@ __all__ = [
     "save_submission_draft",
     "search_tracks",
     "submit_attribution_guesses",
+    "skip_attribution_game",
     "update_round_participation",
     "update_submission",
     "withdraw_submission",

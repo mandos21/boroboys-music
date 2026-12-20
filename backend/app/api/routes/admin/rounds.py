@@ -51,6 +51,7 @@ class RoundCreate(BaseModel):
     policy_snapshot: list[dict[str, Any]] | None = None
     prompt: str | None = Field(default=None, max_length=2000)
     publisher_account_id: uuid.UUID | None = None
+    attribution_enabled: bool = False
     attribution_reveal_delay_seconds: int | None = Field(default=None, ge=0)
 
     @field_validator("timezone")
@@ -87,6 +88,7 @@ class RoundUpdate(BaseModel):
     submission_limit: int | None = Field(default=None, ge=0)
     prompt: str | None = Field(default=None, max_length=2000)
     publisher_account_id: uuid.UUID | None = None
+    attribution_enabled: bool = False
     attribution_reveal_delay_seconds: int | None = Field(default=None, ge=0)
     policy_snapshot: list[dict[str, Any]] | None = None
 
@@ -112,6 +114,15 @@ def create_round(
         )
     if payload.publisher_account_id is not None:
         _require_publishable_account(db, series.id, payload.publisher_account_id)
+    explicit_game = "attribution_enabled" in payload.model_fields_set
+    explicit_delay = "attribution_reveal_delay_seconds" in payload.model_fields_set
+    game_enabled = (
+        payload.attribution_enabled
+        if explicit_game
+        else payload.attribution_reveal_delay_seconds is not None
+        if explicit_delay
+        else series.default_attribution_enabled
+    )
     round_ = Round(
         series_id=series.id,
         title=payload.title,
@@ -126,10 +137,15 @@ def create_round(
         else series.default_policies,
         prompt=payload.prompt,
         publisher_account_id=payload.publisher_account_id,
+        attribution_enabled=game_enabled,
         attribution_reveal_delay_seconds=(
-            payload.attribution_reveal_delay_seconds
-            if "attribution_reveal_delay_seconds" in payload.model_fields_set
-            else series.default_attribution_reveal_delay_seconds
+            (
+                payload.attribution_reveal_delay_seconds
+                if explicit_game or explicit_delay
+                else series.default_attribution_reveal_delay_seconds
+            )
+            if game_enabled
+            else None
         ),
     )
     db.add(round_)
@@ -199,8 +215,14 @@ def update_round(
         if payload.publisher_account_id is not None:
             _require_publishable_account(db, round_.series_id, payload.publisher_account_id)
         round_.publisher_account_id = payload.publisher_account_id
+    if "attribution_enabled" in payload.model_fields_set:
+        round_.attribution_enabled = payload.attribution_enabled
+    elif "attribution_reveal_delay_seconds" in payload.model_fields_set:
+        round_.attribution_enabled = payload.attribution_reveal_delay_seconds is not None
     if "attribution_reveal_delay_seconds" in payload.model_fields_set:
         round_.attribution_reveal_delay_seconds = payload.attribution_reveal_delay_seconds
+    if not round_.attribution_enabled:
+        round_.attribution_reveal_delay_seconds = None
     if "policy_snapshot" in payload.model_fields_set:
         if payload.policy_snapshot is None:
             raise HTTPException(

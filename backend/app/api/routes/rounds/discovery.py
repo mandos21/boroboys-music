@@ -198,16 +198,12 @@ def list_round_submission_counts(
 ) -> list[dict[str, object]]:
     """How many tracks each active round member has shared, never which ones.
 
-    Lets the group see who's still quiet while a round is open without
-    spoiling anyone's picks before `/submissions` reveals them at publication.
-    Once published, exact per-person counts would let a guesser in the
-    attribution game deduce assignments by elimination, so this stays empty
-    for a viewer until their own reveal condition is met too.
+    Guess Who rounds hide these before and after publication until this
+    viewer finishes or skips, or an explicitly configured timer expires.
     """
     round_, _membership = _viewer_round(db, round_id, user)
     publication = attribution.get_publication(db, round_id)
-    has_published = publication is not None and publication.published_at is not None
-    if has_published and not attribution.is_revealed_for(db, round_, publication, user.id):
+    if not attribution.submission_counts_visible(db, round_, publication, user.id):
         return []
     profile_image = contributor_profile_image_subquery(RoundMember.user_id)
     counts = (

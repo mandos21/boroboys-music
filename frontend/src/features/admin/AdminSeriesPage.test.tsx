@@ -19,6 +19,7 @@ const series = {
   isArchived: false,
   coverImageUrl: null,
   accentColor: null,
+  defaultAttributionEnabled: false,
   defaultAttributionRevealDelaySeconds: null,
   groups: [],
   rounds: [
@@ -170,7 +171,8 @@ it("redirects old Automation links to Rounds and groups defaults with series det
   await user.click(screen.getByRole("button", { name: "Save Guess Who defaults" }));
   await waitFor(() => expect(requests.some((request) => request.method === "PATCH")).toBe(true));
   expect(requests.find((request) => request.method === "PATCH")?.body).toEqual({
-    default_attribution_reveal_delay_seconds: 3600,
+    default_attribution_enabled: true,
+    default_attribution_reveal_delay_seconds: null,
   });
   await user.click(screen.getByRole("button", { name: "Edit series details" }));
   const dialog = screen.getByRole("dialog");
@@ -185,6 +187,9 @@ it("keeps settings and automation drafts when collapsing sections and changing t
   await user.click(within(settings).getByRole("button", { name: /Guess Who defaults/ }));
   await user.click(
     within(settings).getByRole("switch", { name: "Enable Guess Who for new rounds" }),
+  );
+  await user.click(
+    within(settings).getByRole("switch", { name: "Automatically reveal after a time limit" }),
   );
   const minutes = within(settings).getByLabelText("Minutes to keep names hidden after publishing");
   await user.clear(minutes);

@@ -410,3 +410,60 @@ def test_series_admin_can_replace_a_future_successor_plan_without_rewriting_roun
     assert existing is not None
     assert existing.timezone == "UTC"
     assert existing.policy_snapshot == [{"kind": "no_duplicate_in_round"}]
+
+
+def test_guess_who_defaults_and_round_settings_separate_enablement_from_expiry(
+    db, make_user, make_series, make_round
+):
+    from app.api.routes.admin.rounds import RoundCreate, create_round
+
+    admin = make_user(admin=True)
+    series = make_series()
+    existing = make_round(series, attribution_enabled=True, attribution_reveal_delay_seconds=3600)
+    db.commit()
+    updated = update_series(series.id, SeriesUpdate(default_attribution_enabled=True), db, admin)
+    assert updated["defaultAttributionEnabled"] is True
+    assert updated["defaultAttributionRevealDelaySeconds"] is None
+    assert existing.attribution_reveal_delay_seconds == 3600
+
+    now = datetime.now(UTC)
+    created = create_round(
+        RoundCreate(
+            series_id=series.id,
+            title="New default",
+            timezone="UTC",
+            opens_at=now,
+            closes_at=now + timedelta(days=1),
+            publish_at=now + timedelta(days=2),
+            submission_limit=3,
+        ),
+        db,
+        admin,
+    )
+    round_ = db.get(Round, uuid.UUID(created["id"]))
+    assert round_.attribution_enabled is True
+    assert round_.attribution_reveal_delay_seconds is None
+    updated = update_round(
+        existing.id,
+        RoundUpdate(attribution_enabled=True, attribution_reveal_delay_seconds=None),
+        db,
+        admin,
+    )
+    assert updated["attributionEnabled"] is True
+    assert updated["attributionRevealDelaySeconds"] is None
+    update_round(existing.id, RoundUpdate(attribution_enabled=False), db, admin)
+    assert existing.attribution_enabled is False
+    assert existing.attribution_reveal_delay_seconds is None
+    # Legacy clients can still turn on a timed game by supplying only a delay.
+    update_round(existing.id, RoundUpdate(attribution_reveal_delay_seconds=600), db, admin)
+    assert existing.attribution_enabled is True
+    assert existing.attribution_reveal_delay_seconds == 600
+    existing.status = RoundStatus.PUBLISHED
+    db.commit()
+    with pytest.raises(HTTPException, match="frozen"):
+        update_round(
+            existing.id,
+            RoundUpdate(attribution_enabled=True, attribution_reveal_delay_seconds=None),
+            db,
+            admin,
+        )

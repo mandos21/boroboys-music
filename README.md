@@ -230,3 +230,20 @@ Unconfigured channels and events without eligible members are recorded as
 skipped. Historical playlist imports never trigger notifications. Migration seeds
 opening/publication announcements and 48/24-hour email reminders for existing
 series and preserves old sent markers, preventing repeat announcements.
+
+### Guess Who visibility and timing
+
+Guess Who hides per-person and total submission counts on the round page, both
+before and after release, until the viewer finishes guessing or skips. Their own
+picks and submission allowance remain visible. After release, anonymous tracks
+are available to play the game.
+
+An enabled game has no expiry by default. Series **Round settings → Guess Who
+defaults** controls future rounds; **Round settings** on a current round can override
+it before publication. An optional automatic reveal timer is still available.
+Skipping requires confirmation, permanently reveals submissions for that viewer,
+and prevents any later guessing. Skips do not receive scores or enter the leaderboard.
+
+The migration preserves existing rounds’ configured reveal deadlines and switches
+enabled series defaults to no expiry for future rounds. Previously disabled games
+remain disabled. Series defaults never retroactively rewrite round snapshots.

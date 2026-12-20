@@ -226,7 +226,9 @@ export function AttributionBreakdown({
     queryFn: () => api<AttributionSubmitterBreakdown[]>(`/rounds/${roundId}/attribution/breakdown`),
     enabled,
     refetchInterval: () =>
-      enabled && liveUntil && Date.parse(liveUntil) > Date.now() ? 30_000 : false,
+      enabled && (liveUntil === null || (liveUntil && Date.parse(liveUntil) > Date.now()))
+        ? 30_000
+        : false,
     retry: false,
   });
 

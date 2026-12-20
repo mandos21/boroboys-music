@@ -109,6 +109,7 @@ const openRoundSubmissionCounts = contributors.map((contributor) => ({
 
 const openRound = {
   id: "round-open",
+  submissionCountsVisible: true,
   seriesId: "series-1",
   title: "September after dark",
   status: "open",
@@ -224,6 +225,7 @@ const adminSeries = {
   isArchived: false,
   autoStartNextRound: true,
   defaultPolicies: [],
+  defaultAttributionEnabled: true,
   defaultAttributionRevealDelaySeconds: 3600,
   roundPlan: {
     kind: "calendar",
@@ -262,7 +264,7 @@ const connections = [
   },
 ];
 
-function responseFor(path: string) {
+export function responseFor(path: string) {
   if (path === "/api/v1/auth/session") {
     return {
       csrfCookieName: "borocrew_csrf",
@@ -297,6 +299,7 @@ function responseFor(path: string) {
       enabled: false,
       published: true,
       revealed: true,
+      skipped: false,
       revealAt: null,
       roster: [],
       game: null,
@@ -308,6 +311,7 @@ function responseFor(path: string) {
       enabled: true,
       published: true,
       revealed: false,
+      skipped: false,
       revealAt: "2026-09-20T09:00:00-04:00",
       roster: [],
       game: null,

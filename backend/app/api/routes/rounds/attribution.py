@@ -74,7 +74,7 @@ def get_attribution_status(
             ),
         }
         for member, member_user, profile_image_url in roster_rows
-        if member_user.id in submitter_ids
+        if published and member_user.id in submitter_ids
     ]
     # Only shown once this viewer has earned it - either by finishing their
     # own guesses or by waiting out the reveal delay - so it can never become
@@ -84,6 +84,7 @@ def get_attribution_status(
         "enabled": enabled,
         "published": published,
         "revealed": revealed,
+        "skipped": game is not None and game.skipped_at is not None,
         "revealAt": reveal_time.isoformat() if reveal_time else None,
         "roster": roster,
         "game": (
@@ -149,6 +150,26 @@ def submit_attribution_guesses(
             for outcome in result.outcomes
         ],
     }
+
+
+@router.post(
+    "/{round_id}/attribution/skip",
+    response_model=AttributionStatusResponse,
+    dependencies=[Depends(require_csrf)],
+)
+def skip_attribution_game(
+    round_id: uuid.UUID,
+    db: DbSession,
+    user: Annotated[User, Depends(get_current_user)],
+) -> dict[str, object]:
+    round_, _membership = _viewer_round(db, round_id, user)
+    try:
+        attribution.skip_game(db, round_, user)
+        db.commit()
+    except attribution.AttributionError as error:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(error)) from error
+    return get_attribution_status(round_id, db, user)
 
 
 @router.get(

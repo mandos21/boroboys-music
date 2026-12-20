@@ -832,6 +832,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rounds/{round_id}/attribution/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Skip Attribution Game */
+        post: operations["skip_attribution_game_api_v1_rounds__round_id__attribution_skip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rounds/{round_id}/awards": {
         parameters: {
             query?: never;
@@ -938,11 +955,8 @@ export interface paths {
          * List Round Submission Counts
          * @description How many tracks each active round member has shared, never which ones.
          *
-         *     Lets the group see who's still quiet while a round is open without
-         *     spoiling anyone's picks before `/submissions` reveals them at publication.
-         *     Once published, exact per-person counts would let a guesser in the
-         *     attribution game deduce assignments by elimination, so this stays empty
-         *     for a viewer until their own reveal condition is met too.
+         *     Guess Who rounds hide these before and after publication until this
+         *     viewer finishes or skips, or an explicitly configured timer expires.
          */
         get: operations["list_round_submission_counts_api_v1_rounds__round_id__submission_counts_get"];
         put?: never;
@@ -1191,6 +1205,8 @@ export interface components {
         };
         /** AdminRoundDetailResponse */
         AdminRoundDetailResponse: {
+            /** Attributionenabled */
+            attributionEnabled: boolean;
             /** Attributionrevealdelayseconds */
             attributionRevealDelaySeconds: number | null;
             /**
@@ -1246,6 +1262,8 @@ export interface components {
         };
         /** AdminRoundResponse */
         AdminRoundResponse: {
+            /** Attributionenabled */
+            attributionEnabled: boolean;
             /** Attributionrevealdelayseconds */
             attributionRevealDelaySeconds: number | null;
             /**
@@ -1291,6 +1309,8 @@ export interface components {
             autoStartNextRound: boolean;
             /** Coverimageurl */
             coverImageUrl: string | null;
+            /** Defaultattributionenabled */
+            defaultAttributionEnabled: boolean;
             /** Defaultattributionrevealdelayseconds */
             defaultAttributionRevealDelaySeconds: number | null;
             /** Defaultpolicies */
@@ -1326,6 +1346,8 @@ export interface components {
             autoStartNextRound: boolean;
             /** Coverimageurl */
             coverImageUrl: string | null;
+            /** Defaultattributionenabled */
+            defaultAttributionEnabled: boolean;
             /** Defaultattributionrevealdelayseconds */
             defaultAttributionRevealDelaySeconds: number | null;
             /** Defaultpolicies */
@@ -1447,6 +1469,8 @@ export interface components {
             revealed: boolean;
             /** Roster */
             roster: components["schemas"]["AttributionRosterMemberResponse"][];
+            /** Skipped */
+            skipped: boolean;
         };
         /** AttributionSubmitResponse */
         AttributionSubmitResponse: {
@@ -1964,6 +1988,11 @@ export interface components {
         };
         /** RoundCreate */
         RoundCreate: {
+            /**
+             * Attribution Enabled
+             * @default false
+             */
+            attribution_enabled: boolean;
             /** Attribution Reveal Delay Seconds */
             attribution_reveal_delay_seconds?: number | null;
             /**
@@ -2044,6 +2073,8 @@ export interface components {
             spotifyPlaylistUrl: string | null;
             /** Status */
             status: string;
+            /** Submissioncountsvisible */
+            submissionCountsVisible: boolean;
             /** Submissionlimit */
             submissionLimit: number;
             /** Submittedcount */
@@ -2096,6 +2127,11 @@ export interface components {
         };
         /** RoundUpdate */
         RoundUpdate: {
+            /**
+             * Attribution Enabled
+             * @default false
+             */
+            attribution_enabled: boolean;
             /** Attribution Reveal Delay Seconds */
             attribution_reveal_delay_seconds?: number | null;
             /** Closes At */
@@ -2208,6 +2244,11 @@ export interface components {
             auto_start_next_round: boolean;
             /** Cover Image Url */
             cover_image_url?: string | null;
+            /**
+             * Default Attribution Enabled
+             * @default false
+             */
+            default_attribution_enabled: boolean;
             /** Default Attribution Reveal Delay Seconds */
             default_attribution_reveal_delay_seconds?: number | null;
             /** Default Policies */
@@ -2367,6 +2408,11 @@ export interface components {
             auto_start_next_round?: boolean | null;
             /** Cover Image Url */
             cover_image_url?: string | null;
+            /**
+             * Default Attribution Enabled
+             * @default false
+             */
+            default_attribution_enabled: boolean;
             /** Default Attribution Reveal Delay Seconds */
             default_attribution_reveal_delay_seconds?: number | null;
             /** Default Policies */
@@ -4214,6 +4260,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttributionSubmitResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    skip_attribution_game_api_v1_rounds__round_id__attribution_skip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                round_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttributionStatusResponse"];
                 };
             };
             /** @description Validation Error */

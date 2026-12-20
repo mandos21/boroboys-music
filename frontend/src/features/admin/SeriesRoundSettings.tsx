@@ -17,7 +17,8 @@ export function SeriesRoundSettings({
   series: SeriesDetail;
   onSaved: () => void;
 }) {
-  const [enabled, setEnabled] = useState(series.defaultAttributionRevealDelaySeconds !== null);
+  const [enabled, setEnabled] = useState(series.defaultAttributionEnabled);
+  const [timed, setTimed] = useState(series.defaultAttributionRevealDelaySeconds !== null);
   const [minutes, setMinutes] = useState(
     String((series.defaultAttributionRevealDelaySeconds ?? 3600) / 60),
   );
@@ -25,7 +26,9 @@ export function SeriesRoundSettings({
   const save = useMutation({
     mutationFn: () =>
       patch(`/admin/series/${series.id}`, {
-        default_attribution_reveal_delay_seconds: enabled ? Math.round(Number(minutes) * 60) : null,
+        default_attribution_enabled: enabled,
+        default_attribution_reveal_delay_seconds:
+          enabled && timed ? Math.round(Number(minutes) * 60) : null,
       }),
     onSuccess: () => {
       onSaved();
@@ -60,9 +63,11 @@ export function SeriesRoundSettings({
           keepMounted
           title="Guess Who defaults"
           description={
-            series.defaultAttributionRevealDelaySeconds === null
+            !series.defaultAttributionEnabled
               ? "Off for new rounds."
-              : `On for new rounds · Names hidden for ${series.defaultAttributionRevealDelaySeconds / 60} minutes after publishing.`
+              : series.defaultAttributionRevealDelaySeconds === null
+                ? "On for new rounds · No time limit."
+                : `On for new rounds · Names hidden for ${series.defaultAttributionRevealDelaySeconds / 60} minutes after publishing.`
           }
         >
           <form
@@ -77,6 +82,18 @@ export function SeriesRoundSettings({
               <Switch checked={enabled} onCheckedChange={setEnabled} />
             </label>
             {enabled && (
+              <>
+                <p className="field-hint">
+                  No time limit by default. Each person can finish guessing or skip to reveal the
+                  submissions.
+                </p>
+                <label className="notification-toggle">
+                  <span>Automatically reveal after a time limit</span>
+                  <Switch checked={timed} onCheckedChange={setTimed} />
+                </label>
+              </>
+            )}
+            {enabled && timed && (
               <label>
                 Minutes to keep names hidden after publishing
                 <input

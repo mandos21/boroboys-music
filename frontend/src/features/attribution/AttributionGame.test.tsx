@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -19,6 +19,7 @@ const status: AttributionStatus = {
   enabled: true,
   published: true,
   revealed: false,
+  skipped: false,
   revealAt: new Date(Date.now() + 3_600_000).toISOString(),
   game: null,
   roster: [
@@ -92,15 +93,15 @@ const tracks: Submission[] = [
   },
 ];
 
-function renderGame(onRevealed: () => void = vi.fn()) {
+function renderGame(onRevealed: () => void = vi.fn(), gameStatus = status, gameTracks = tracks) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <ToastProvider>
       <QueryClientProvider client={client}>
         <AttributionGame
           roundId="round-1"
-          status={status}
-          tracks={tracks}
+          status={gameStatus}
+          tracks={gameTracks}
           viewerId="me"
           onRevealed={onRevealed}
         />
@@ -262,4 +263,41 @@ describe("AttributionGame", () => {
     await user.click(screen.getByRole("button", { name: /see the full submissions/i }));
     expect(onRevealed).toHaveBeenCalled();
   });
+});
+
+it("requires confirmation to skip an unlimited game and preserves picks when cancelled", async () => {
+  const user = userEvent.setup();
+  const onRevealed = vi.fn();
+  const fetch = vi.fn<typeof globalThis.fetch>(() =>
+    Promise.resolve(
+      new Response(JSON.stringify({ ...status, revealed: true, skipped: true }), { status: 200 }),
+    ),
+  );
+  vi.stubGlobal("fetch", fetch);
+  renderGame(onRevealed, { ...status, revealAt: null });
+  expect(screen.getByText(/There’s no time limit/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: /Song A/ }));
+  await user.click(screen.getByRole("button", { name: /Alice/ }));
+  await user.click(screen.getByRole("button", { name: "Skip and reveal submissions" }));
+  let dialog = screen.getByRole("alertdialog");
+  expect(within(dialog).getByText(/You won’t be able to play Guess Who/)).toBeTruthy();
+  await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(fetch).not.toHaveBeenCalled();
+  expect(screen.getByText("1 of 1 placed")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Skip and reveal submissions" }));
+  dialog = screen.getByRole("alertdialog");
+  await user.click(within(dialog).getByRole("button", { name: "Skip and reveal submissions" }));
+  await waitFor(() => expect(onRevealed).toHaveBeenCalledOnce());
+  expect(fetch.mock.calls[0]?.[0]).toBe("/api/v1/rounds/round-1/attribution/skip");
+  expect(screen.queryByText(/Your score/)).toBeNull();
+});
+
+it("offers skip when there are no other tracks to guess", () => {
+  renderGame(
+    vi.fn(),
+    { ...status, revealAt: null },
+    tracks.filter((track) => track.isMine),
+  );
+  expect(screen.getByRole("button", { name: "Skip and reveal submissions" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Lock in/ })).toBeNull();
 });

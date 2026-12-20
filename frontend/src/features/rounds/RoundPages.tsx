@@ -57,13 +57,12 @@ export function RoundPage() {
     retry: false,
   });
   const roundIsOpen = round.data?.status === "open";
-  // Only fetched while the round is open: this is how a spoiler-free "who's
-  // shared so far" tally is shown without the full submissions list, which
-  // the backend already restricts to the viewer's own entries at that point.
+  // Guess Who also hides counts before publication, so remembering them
+  // cannot spoil the game later. The server enforces the same visibility.
   const submissionCounts = useQuery({
     queryKey: queryKeys.roundSubmissionCounts(roundId),
     queryFn: () => api<ContributorCount[]>(`/rounds/${roundId}/submission-counts`),
-    enabled: Boolean(roundId) && roundIsOpen,
+    enabled: Boolean(roundId) && roundIsOpen && round.data?.submissionCountsVisible === true,
     retry: false,
   });
   // A round that hasn't opened or is still open can't have published, so
@@ -81,11 +80,19 @@ export function RoundPage() {
     refetchInterval: (query) =>
       query.state.data?.enabled &&
       query.state.data.published &&
-      (!query.state.data.revealed ||
-        (query.state.data.revealAt && Date.parse(query.state.data.revealAt) > Date.now()))
+      (!query.state.data.revealAt ||
+        Date.parse(query.state.data.revealAt) > Date.now() ||
+        !query.state.data.revealed)
         ? 30_000
         : false,
   });
+  // A timer or another tab can reveal the answers while this page is open.
+  useEffect(() => {
+    if (!attribution.data?.revealed) return;
+    void queryClient.invalidateQueries({ queryKey: queryKeys.round(roundId) });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.roundSubmissions(roundId) });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.roundSubmissionCounts(roundId) });
+  }, [attribution.data?.revealed, queryClient, roundId]);
   const session = useQuery({
     queryKey: queryKeys.session(),
     queryFn: () => api<Session>("/auth/session"),
@@ -199,7 +206,18 @@ export function RoundPage() {
           isSavingParticipation={updateParticipation.isPending}
         />
       )}
-      {guessingOpen && submissions.isLoading ? (
+      {mayHavePublished && (attribution.isPending || attribution.isError) ? (
+        <div id="round-submissions">
+          <StatePanel
+            kind={attribution.isError ? "error" : "loading"}
+            title={attribution.isError ? "We couldn’t load Guess Who" : "Loading submissions"}
+          >
+            {attribution.isError
+              ? "Refresh the page to try again."
+              : "Checking what’s ready for you to see."}
+          </StatePanel>
+        </div>
+      ) : guessingOpen && submissions.isLoading ? (
         <div id="round-submissions">
           <StatePanel kind="loading" title="Loading tracks for Guess Who?">
             Getting the published playlist ready.
@@ -229,6 +247,7 @@ export function RoundPage() {
           submissions={submissions}
           submissionCounts={submissionCounts}
           roundIsOpen={item.status === "open"}
+          countsVisible={item.submissionCountsVisible}
           viewerId={session.data?.user?.id}
           onWithdraw={setSubmissionToWithdraw}
           onSaveNote={(id, note) => updateNote.mutate({ submissionId: id, note })}
@@ -453,16 +472,23 @@ function ReleaseRecap({
   isSavingParticipation: boolean;
 }) {
   const artwork = round.artworkUrls;
+  const trackCount = submissions?.filter((entry) => entry.status === "accepted").length;
   return (
     <section id="round-playlist" className="panel release-recap">
       <div>
         <p className="eyebrow">Release recap</p>
         <h1>{round.title}</h1>
         <p>
-          {round.submittedCount} contributor{round.submittedCount === 1 ? "" : "s"} shared{" "}
-          {submissions === undefined
-            ? "tracks in this release."
-            : `${submissions.length} track${submissions.length === 1 ? "" : "s"}.`}
+          {round.submissionCountsVisible ? (
+            <>
+              {round.submittedCount} contributor{round.submittedCount === 1 ? "" : "s"} shared{" "}
+              {trackCount === undefined
+                ? "tracks in this release."
+                : `${trackCount} track${trackCount === 1 ? "" : "s"}.`}
+            </>
+          ) : (
+            "Your playlist is ready. Guess who picked each track, or skip to reveal the submissions."
+          )}
         </p>
       </div>
       {artwork.length > 0 && (
@@ -533,6 +559,7 @@ function RoundSubmissions({
   submissions,
   submissionCounts,
   roundIsOpen,
+  countsVisible,
   viewerId,
   onWithdraw,
   onSaveNote,
@@ -541,6 +568,7 @@ function RoundSubmissions({
   submissions: ReturnType<typeof useQuery<Submission[]>>;
   submissionCounts: ReturnType<typeof useQuery<ContributorCount[]>>;
   roundIsOpen: boolean;
+  countsVisible: boolean;
   viewerId: string | undefined;
   onWithdraw: (submission: Submission) => void;
   onSaveNote: (id: string, note: string | null) => void;
@@ -581,12 +609,20 @@ function RoundSubmissions({
           <p className="eyebrow">{roundIsOpen ? "Shared so far" : "On this release"}</p>
           <h2 id="submissions-heading">Submissions</h2>
         </div>
-        <span className="submission-count">
-          {totalTrackCount} track
-          {totalTrackCount === 1 ? "" : "s"}
-        </span>
+        {countsVisible && (!roundIsOpen || submissionCounts.isSuccess) && (
+          <span className="submission-count">
+            {totalTrackCount} track{totalTrackCount === 1 ? "" : "s"}
+          </span>
+        )}
       </div>
-      {roundIsOpen && <RoundParticipantCounts counts={submissionCounts} viewerId={viewerId} />}
+      {roundIsOpen && countsVisible && (
+        <RoundParticipantCounts counts={submissionCounts} viewerId={viewerId} />
+      )}
+      {roundIsOpen && !countsVisible && (
+        <p className="field-hint">
+          The group’s submission counts stay hidden for Guess Who. Your own picks are below.
+        </p>
+      )}
       {entries.length === 0 ? (
         !roundIsOpen && (
           <StatePanel title="The playlist is waiting for its first track">
